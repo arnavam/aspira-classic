@@ -33,7 +33,6 @@ app.add_middleware(
 class UserRegister(BaseModel):
     username: str
     password: str
-    groq_api_key: str = ""
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -61,7 +60,6 @@ async def register(user: UserRegister):
     result = await users_collection.insert_one({
         "username": user.username,
         "hashed_password": hashed,
-        "groq_api_key": user.groq_api_key,
         "created_at": datetime.utcnow()
     })
     

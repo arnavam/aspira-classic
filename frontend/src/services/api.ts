@@ -28,11 +28,11 @@ const handleResponse = async (res: Response) => {
 
 export const api = {
   // Auth
-  register: async (username: string, password: string, groq_api_key: string) => {
+  register: async (username: string, password: string) => {
     const res = await fetch(`${API_URL}/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password, groq_api_key }),
+      body: JSON.stringify({ username, password }),
     });
     await handleResponse(res);
     return res.json();
