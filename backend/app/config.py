@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import List
+from typing import List, Optional
 
 
 class Settings(BaseSettings):
@@ -11,7 +11,7 @@ class Settings(BaseSettings):
 
     # API keys & tokens
     HUGGING_FACE_TOKEN: str
-    TAVILY_API_KEY: str = None
+    TAVILY_API_KEY: Optional[str] = None
 
     # Redis (Upstash) connection
     # Upstash Redis (single database)
