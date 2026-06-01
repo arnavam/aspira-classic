@@ -232,7 +232,43 @@ async def get_graph(id: str, current_user: dict = Depends(get_current_user)):
 
 @app.get("/conversations/{id}/graph_html", response_class=HTMLResponse)
 async def get_graph_html(id: str, current_user: dict = Depends(get_current_user)):
-    return "<div><h3>Knowledge Graph</h3><p>Graph visualization not fully integrated in Classic backend.</p></div>"
+    session = await sessions_collection.find_one({"session_id": id, "user_id": current_user["_id"]})
+    if not session:
+        return "<div>Session not found</div>"
+        
+    kw = session.get("kw", {})
+    qa = session.get("qa", {})
+    
+    nodes = []
+    edges = []
+    
+    # Root node
+    nodes.append({"id": "root", "type": "topic", "content": "Interview"})
+    
+    # Add questions
+    for i, q in enumerate(qa.keys()):
+        q_id = f"q_{i}"
+        nodes.append({"id": q_id, "type": "question", "content": q})
+        edges.append({"source": "root", "target": q_id, "relation": "contains"})
+        
+    # Add keywords
+    for i, (k, v) in enumerate(list(kw.items())[:20]):
+        k_id = f"k_{i}"
+        nodes.append({"id": k_id, "type": "keyword", "content": k})
+        if i > 0:
+            edges.append({"source": f"k_{i-1}", "target": k_id, "relation": "related"})
+        else:
+            edges.append({"source": "root", "target": k_id, "relation": "has_keyword"})
+            
+    graph_data = {"nodes": nodes, "edges": edges}
+    
+    from visualize_graph import generate_stacked_graph_html
+    try:
+        html_content = generate_stacked_graph_html(graph_data)
+        return html_content
+    except Exception as e:
+        logger.error(f"Error generating graph: {e}")
+        return f"<div>Error generating graph: {str(e)}</div>"
 
 @app.get("/tts")
 async def get_tts(text: str):
