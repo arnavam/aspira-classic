@@ -117,7 +117,19 @@ async def get_conversations(current_user: dict = Depends(get_current_user)):
 async def get_history(id: str, current_user: dict = Depends(get_current_user)):
     session = await sessions_collection.find_one({"session_id": id, "user_id": current_user["_id"]})
     if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+        await sessions_collection.insert_one({
+            "session_id": id,
+            "user_id": current_user["_id"],
+            "company": "Default",
+            "role": "General",
+            "requirements": "",
+            "qa": {},
+            "kw": {},
+            "history": [],
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+        })
+        session = await sessions_collection.find_one({"session_id": id, "user_id": current_user["_id"]})
         
     history = session.get("history", [])
     if not history and session.get("qa"):
@@ -137,7 +149,19 @@ async def chat(req: ChatRequest, current_user: dict = Depends(get_current_user))
         "user_id": current_user["_id"]
     })
     if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
+        await sessions_collection.insert_one({
+            "session_id": req.conversation_id,
+            "user_id": current_user["_id"],
+            "company": "Default",
+            "role": "General",
+            "requirements": "",
+            "qa": {},
+            "kw": {},
+            "history": [],
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+        })
+        session = await sessions_collection.find_one({"session_id": req.conversation_id, "user_id": current_user["_id"]})
 
     # Add user message to history
     await sessions_collection.update_one(
@@ -232,7 +256,7 @@ async def get_graph(id: str, current_user: dict = Depends(get_current_user)):
 async def get_graph_html(id: str, current_user: dict = Depends(get_current_user)):
     session = await sessions_collection.find_one({"session_id": id, "user_id": current_user["_id"]})
     if not session:
-        return "<div>Session not found</div>"
+        return "<div><h3>No Knowledge Map</h3><p>Start chatting to build a map.</p></div>"
         
     kw = session.get("kw", {})
     qa = session.get("qa", {})
