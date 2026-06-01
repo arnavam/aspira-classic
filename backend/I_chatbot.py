@@ -1,3 +1,4 @@
+from functools import lru_cache
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 from sentence_transformers import SentenceTransformer
 import torch.nn.functional as F
@@ -6,49 +7,58 @@ import torch
 import time
 
 from huggingface_hub import login
-with open('tokens/hugging.txt', 'r') as file:
-
-    hf_token = file.read().strip()
-
-login(token=hf_token)
+from app.config import settings
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-tokenizer = AutoTokenizer.from_pretrained("p208p2002/bart-squad-qg-hl")
-model_chat = AutoModelForSeq2SeqLM.from_pretrained("p208p2002/bart-squad-qg-hl")
+@lru_cache(maxsize=1)
+def ensure_hf_login():
+    if settings.HUGGING_FACE_TOKEN:
+        login(token=settings.HUGGING_FACE_TOKEN)
 
 
-model_chat.eval()
+@lru_cache(maxsize=1)
+def get_tokenizer():
+    ensure_hf_login()
+    return AutoTokenizer.from_pretrained("p208p2002/bart-squad-qg-hl", cache_dir="file/")
 
 
+@lru_cache(maxsize=1)
+def get_model_chat():
+    ensure_hf_login()
+    model = AutoModelForSeq2SeqLM.from_pretrained("p208p2002/bart-squad-qg-hl", cache_dir="file/")
+    model.to(device)
+    model.eval()
+    return model
 
 def chatbot(input_text_batch):
-    # Start measuring time
     start_time = time.time()
-
-    # Batch encode the input texts (a list of strings)
-    input_ids = tokenizer.batch_encode_plus(
-        input_text_batch, 
-        return_tensors="pt", 
-        padding=True,   # Pads sequences to the longest length in the batch
-        truncation=True, #  truncates if sequences are too long
-        max_length=100  # specify max length
+    tokenizer = get_tokenizer()
+    model_chat = get_model_chat()
+    
+    # Tokenize using the recommended approach
+    inputs = tokenizer(
+        input_text_batch,
+        return_tensors="pt",
+        padding=True,
+        truncation=True,
+        max_length=100
     ).to(device)
-
+    
     with torch.no_grad():
         output_ids = model_chat.generate(
-            input_ids['input_ids'],  #Use the 'input_ids' from batch_encode_plus
-            max_length=100, 
-            num_return_sequences=1, 
-            no_repeat_ngram_size=2, 
-            top_p=0.95, 
-            top_k=60, 
+            **inputs,  # Pass input_ids, attention_mask, etc.
+            max_length=100,
+            num_return_sequences=1,
+            no_repeat_ngram_size=2,
+            top_p=0.95,
+            top_k=60,
             temperature=0.8,
             do_sample=True
         )
-
+    
     generated_texts = [tokenizer.decode(output, skip_special_tokens=True) for output in output_ids]
-
+    
     for text in generated_texts:
         print(text)
     
@@ -57,11 +67,16 @@ def chatbot(input_text_batch):
     return generated_texts
 
 
-
-model_sim = SentenceTransformer('all-MiniLM-L6-v2',device=device)
+@lru_cache(maxsize=1)
+def get_model_sim():
+    ensure_hf_login()
+    return SentenceTransformer('all-MiniLM-L6-v2', device=device, cache_folder="file/")
 
 
 def similarity_score(target_sentence, other_sentences):
+    if not other_sentences:
+        return {}
+    model_sim = get_model_sim()
     target_embedding = model_sim.encode([target_sentence], convert_to_tensor=True)
     other_embeddings = model_sim.encode(other_sentences, convert_to_tensor=True, batch_size=128)
 
