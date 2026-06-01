@@ -79,7 +79,7 @@ export const api = {
     const res = await fetch(`${API_URL}/conversations`, { headers: headers() });
     await handleResponse(res);
     const data = await res.json();
-    return data.conversations || [];
+    return (data.conversations || []).map((c: any) => c.id || c);
   },
 
   getHistory: async (id: string) => {
